@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { ChessEngine } from '@/lib/chess/engine';
 import { ChessAI } from '@/lib/chess/ai';
+import { GameMomentDetector, GameMoment } from '@/lib/chess/moment-detector';
 import { Move, GameConfig, Color, PlayerTimer } from '@/lib/chess/types';
 
 export function useChessGame(config: GameConfig) {
@@ -15,9 +16,11 @@ export function useChessGame(config: GameConfig) {
     isActive: false,
     activePlayer: undefined,
   });
+  const [detectedMoments, setDetectedMoments] = useState<GameMoment[]>([]);
 
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const gameStateRef = useRef(engine.getState());
+  const momentDetectorRef = useRef(new GameMomentDetector());
 
   // Update game state reference
   useEffect(() => {
@@ -33,6 +36,12 @@ export function useChessGame(config: GameConfig) {
 
       if (engine.makeMove(move)) {
         gameStateRef.current = engine.getState();
+
+        // Detect game moments
+        const moment = momentDetectorRef.current.detectMoment(engine, move);
+        if (moment) {
+          setDetectedMoments(prev => [...prev, moment]);
+        }
 
         // Update timers
         if (config.timeControl) {
@@ -50,6 +59,12 @@ export function useChessGame(config: GameConfig) {
             if (aiMove) {
               engine.makeMove(aiMove);
               gameStateRef.current = engine.getState();
+
+              // Detect moments for AI moves too
+              const aiMoment = momentDetectorRef.current.detectMoment(engine, aiMove);
+              if (aiMoment) {
+                setDetectedMoments(prev => [...prev, aiMoment]);
+              }
             }
             setIsAIThinking(false);
           }, 500);
@@ -100,6 +115,8 @@ export function useChessGame(config: GameConfig) {
     engine.reset();
     gameStateRef.current = engine.getState();
     setIsAIThinking(false);
+    setDetectedMoments([]);
+    momentDetectorRef.current.reset();
     if (config.timeControl) {
       setTimers({
         white: config.timeControl.initialTime,
@@ -117,6 +134,7 @@ export function useChessGame(config: GameConfig) {
     timers,
     startGame,
     resetGame,
+    detectedMoments,
   };
 }
 

@@ -3,7 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { ChessBoard } from '@/components/chess/ChessBoard';
 import { GameStatus } from '@/components/chess/GameStatus';
+import { ClipGenerator } from '@/components/clips/ClipGenerator';
 import { useChessGame } from '@/hooks/useChessGame';
+import { useClipGeneration } from '@/hooks/useClipGeneration';
 import { Move, GameConfig } from '@/lib/chess/types';
 
 type GameMode = 'menu' | 'ai-select' | 'pvp' | 'ai-game' | 'online';
@@ -12,6 +14,8 @@ export default function ChessPage() {
   const [gameMode, setGameMode] = useState<GameMode>('menu');
   const [aiDifficulty, setAiDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [timeControl, setTimeControl] = useState<'none' | 'blitz' | 'bullet' | 'classical'>('none');
+  const [clipModalOpen, setClipModalOpen] = useState(false);
+  const [selectedClipMoment, setSelectedClipMoment] = useState<any>(null);
 
   const gameConfig: GameConfig = {
     mode: gameMode === 'ai-game' ? 'ai' : 'pvp',
@@ -26,7 +30,8 @@ export default function ChessPage() {
             : undefined,
   };
 
-  const { engine, gameState, handleMove, isAIThinking, timers, startGame, resetGame } = useChessGame(gameConfig);
+  const { engine, gameState, handleMove, isAIThinking, timers, startGame, resetGame, detectedMoments } = useChessGame(gameConfig);
+  const { isGenerating, generatedClip, error, generateClip } = useClipGeneration();
 
   useEffect(() => {
     if (gameMode === 'ai-game' || gameMode === 'pvp') {
@@ -162,6 +167,18 @@ export default function ChessPage() {
 
             {/* Controls */}
             <div className="space-y-2">
+              {/* Clip Generation */}
+              {detectedMoments.length > 0 && (
+                <button
+                  onClick={() => {
+                    setSelectedClipMoment(detectedMoments[detectedMoments.length - 1]);
+                    setClipModalOpen(true);
+                  }}
+                  className="w-full cyber-border bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white py-3 rounded font-bold transition-all hover:shadow-lg hover:shadow-pink-500/50 active:scale-95"
+                >
+                  Create Viral Clip
+                </button>
+              )}
               <button
                 onClick={() => {
                   resetGame();
@@ -217,7 +234,22 @@ export default function ChessPage() {
       return renderAiSelect();
     case 'ai-game':
     case 'pvp':
-      return renderGame();
+      return (
+        <>
+          {renderGame()}
+          <ClipGenerator
+            moment={selectedClipMoment}
+            isOpen={clipModalOpen}
+            onClose={() => setClipModalOpen(false)}
+            onGenerate={(format, watermark) =>
+              generateClip(selectedClipMoment, format, watermark)
+            }
+            isGenerating={isGenerating}
+            generatedClip={generatedClip}
+            error={error}
+          />
+        </>
+      );
     case 'online':
       return <div className="flex items-center justify-center min-h-screen">Coming Soon</div>;
   }
